@@ -29,4 +29,22 @@ else()
     # Linux / macOS: системная SQLite
     find_package(SQLite3 REQUIRED)
     target_link_libraries(rest_server PRIVATE SQLite3::SQLite3)
+# ----------------------------------------------------------------------------
+# Модульные тесты индивидуального модуля (без запуска сервера)
+# ----------------------------------------------------------------------------
+add_executable(test_variant_mine tests/test_variant_mine.cpp)
+
+# Чтобы #include "../src/..." работал независимо от каталога сборки
+target_include_directories(test_variant_mine PRIVATE ${CMAKE_SOURCE_DIR})
+
+# Автозапуск тестов сразу после сборки
+add_custom_command(TARGET test_variant_mine POST_BUILD
+    COMMAND $<TARGET_FILE:test_variant_mine>
+    COMMENT "Running variant_mine unit tests..."
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+)
+
+# Опционально: регистрация в CTest (можно запускать отдельно через ctest)
+enable_testing()
+add_test(NAME variant_mine_unit COMMAND test_variant_mine)
 endif()

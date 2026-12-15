@@ -4,7 +4,7 @@
 // Сборка (Linux / MSYS2):
 //   g++ -std=c++17 tests/test_variant_mine.cpp -o tests/test_variant_mine
 // Запуск: tests\test_variant_mine.exe ; код возврата 0 - все проверки пройдены.
-#include "../src/modules/individual/variant_mine.hpp"
+#include "src/modules/individual/variant_mine.hpp"
 #include <iostream>
 using namespace std;
 static string run(const string& body){
