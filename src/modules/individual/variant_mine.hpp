@@ -37,16 +37,16 @@ namespace TaskVariant {
     // ------------------------------------------------------------------------
     // Константы задачи.
     // ------------------------------------------------------------------------
-    constexpr int       kResCount     = 3;          // число видов ресурсов
-    constexpr size_t    kMaxProducts  = 20;         // наибольшее число изделий
-    constexpr size_t    kMaxNameBytes = 40;         // наибольшая длина названия
-    constexpr long long kMaxUnits     = 1000000;    // наибольший спрос, шт.
-    constexpr double    kMaxCoef      = 1000000.0;  // наибольшая прибыль/расход
-    constexpr double    kMaxCapacity  = 1.0e9;      // наибольшая мощность
-    constexpr double    kEps          = 1e-9;       // допуск сравнения
+    constexpr int       RES_COUNT     = 3;          // число видов ресурсов
+    constexpr size_t    MAX_PRODUCTS  = 20;         // наибольшее число изделий
+    constexpr size_t    MAX_NAME_BYTES = 40;         // наибольшая длина названия
+    constexpr long long MAX_UNITS     = 1000000;    // наибольший спрос, шт.
+    constexpr double    MAX_COEF      = 1000000.0;  // наибольшая прибыль/расход
+    constexpr double    MAX_CAPACITY  = 1.0e9;      // наибольшая мощность
+    constexpr double    EPS          = 1e-9;       // допуск сравнения
 
-    static const char* const kResKeys[kResCount] = {"labor", "machine", "material"};
-    static const char* const kStrategyNames[4] = {
+    static const char* const RES_KEYS[RES_COUNT] = {"labor", "machine", "material"};
+    static const char* const STRATEGY_NAMES[4] = {
         "", "profit_priority", "profit_per_resource_priority", "proportional_to_demand"};
 
     // ------------------------------------------------------------------------
@@ -57,12 +57,12 @@ namespace TaskVariant {
         long long   demand  = 0;          // спрос (верхняя граница выпуска)
         long long   minimum = 0;          // обязательный минимум выпуска
         double      profit  = 0;          // прибыль с единицы
-        double      need[kResCount] = {0, 0, 0};   // расход ресурсов на единицу
+        double      need[RES_COUNT] = {0, 0, 0};   // расход ресурсов на единицу
     };
 
     struct Input {
         int                  strategy = 0;                 // 1..3 или 4 (сравнить)
-        double               capacity[kResCount] = {0, 0, 0};
+        double               capacity[RES_COUNT] = {0, 0, 0};
         std::vector<Product> products;
         std::string          parse_error;   // не пусто, если тело не разобрано
     };
@@ -75,9 +75,9 @@ namespace TaskVariant {
         bool                   compared = false; // выполнялось ли сравнение
         std::vector<Product>   products;         // копия для вывода
         std::vector<long long> qty;              // план выпуска
-        double                 capacity[kResCount] = {0, 0, 0};
-        double                 used[kResCount]     = {0, 0, 0};
-        bool                   limiting[kResCount] = {false, false, false};
+        double                 capacity[RES_COUNT] = {0, 0, 0};
+        double                 used[RES_COUNT]     = {0, 0, 0};
+        bool                   limiting[RES_COUNT] = {false, false, false};
         double                 profit = 0;       // суммарная прибыль
         long long              total  = 0;       // суммарный выпуск
         bool                   demand_met = true;
@@ -335,24 +335,24 @@ namespace TaskVariant {
         }
 
         // ====================================================================
-        // Расчёт плана (перенос алгоритмов из консольной версии).
+        // Расчёт плана: три жадные стратегии.
         // ====================================================================
         struct Plan {
             std::vector<long long> qty;
-            double                 used[kResCount] = {0, 0, 0};
+            double                 used[RES_COUNT] = {0, 0, 0};
             double                 profit = 0;
         };
 
         // Наибольшее число дополнительных единиц изделия при остатках rem[].
-        inline long long max_units(const Product& p, long long already, const double rem[]) {
+        inline long long maxUnits(const Product& p, long long already, const double rem[]) {
             long long room = p.demand - already;
             if (room <= 0) return 0;
             double limit = static_cast<double>(room);
-            for (int r = 0; r < kResCount; r++) {
+            for (int r = 0; r < RES_COUNT; r++) {
                 if (p.need[r] > 0) {
                     double k = rem[r] / p.need[r];
                     if (k < 0) k = 0;
-                    k = std::floor(k + kEps);
+                    k = std::floor(k + EPS);
                     if (k < limit) limit = k;
                 }
             }
@@ -360,16 +360,16 @@ namespace TaskVariant {
         }
 
         // Добавляет q единиц изделия в план и списывает ресурсы.
-        inline void add_units(const Product& p, long long q, long long& qty, double rem[]) {
+        inline void addUnits(const Product& p, long long q, long long& qty, double rem[]) {
             qty += q;
-            for (int r = 0; r < kResCount; r++) {
+            for (int r = 0; r < RES_COUNT; r++) {
                 rem[r] -= static_cast<double>(q) * p.need[r];
                 if (rem[r] < 0) rem[r] = 0;
             }
         }
 
         // Изделия в порядке убывания удельной прибыли.
-        inline std::vector<int> order_by_profit(const std::vector<Product>& pr) {
+        inline std::vector<int> orderByProfit(const std::vector<Product>& pr) {
             std::vector<int> idx(pr.size());
             for (size_t i = 0; i < idx.size(); i++) idx[i] = static_cast<int>(i);
             std::stable_sort(idx.begin(), idx.end(),
@@ -378,12 +378,12 @@ namespace TaskVariant {
         }
 
         // Изделия в порядке убывания прибыли на единицу «взвешенных» ресурсов.
-        inline std::vector<int> order_by_efficiency(const std::vector<Product>& pr,
+        inline std::vector<int> orderByEfficiency(const std::vector<Product>& pr,
                                                     const double rem[]) {
             std::vector<double> key(pr.size());
             for (size_t i = 0; i < pr.size(); i++) {
                 double load = 0;
-                for (int r = 0; r < kResCount && load < 1e300; r++) {
+                for (int r = 0; r < RES_COUNT && load < 1e300; r++) {
                     if (pr[i].need[r] > 0)
                         load += (rem[r] > 0) ? pr[i].need[r] / rem[r] : 1e300;
                 }
@@ -397,60 +397,60 @@ namespace TaskVariant {
         }
 
         // Выпуск по очереди: каждое прибыльное изделие — в максимально возможном объёме.
-        inline void fill_by_order(const std::vector<Product>& pr, const std::vector<int>& order,
+        inline void fillByOrder(const std::vector<Product>& pr, const std::vector<int>& order,
                                   std::vector<long long>& qty, double rem[]) {
             for (size_t k = 0; k < order.size(); k++) {
                 int i = order[k];
                 if (pr[i].profit <= 0) continue;
-                long long q = max_units(pr[i], qty[i], rem);
-                add_units(pr[i], q, qty[i], rem);
+                long long q = maxUnits(pr[i], qty[i], rem);
+                addUnits(pr[i], q, qty[i], rem);
             }
         }
 
         // Пересчёт расхода ресурсов и прибыли по готовому плану.
         inline void evaluate(const std::vector<Product>& pr, Plan& plan) {
             plan.profit = 0;
-            for (int r = 0; r < kResCount; r++) plan.used[r] = 0;
+            for (int r = 0; r < RES_COUNT; r++) plan.used[r] = 0;
             for (size_t i = 0; i < pr.size(); i++) {
                 plan.profit += static_cast<double>(plan.qty[i]) * pr[i].profit;
-                for (int r = 0; r < kResCount; r++)
+                for (int r = 0; r < RES_COUNT; r++)
                     plan.used[r] += static_cast<double>(plan.qty[i]) * pr[i].need[r];
             }
         }
 
         // Закладывает обязательный минимум. Возвращает номер ресурса, которого
         // не хватает, либо -1, если минимум выполним.
-        inline int apply_minimums(const std::vector<Product>& pr, const double cap[],
+        inline int applyMinimums(const std::vector<Product>& pr, const double cap[],
                                   std::vector<long long>& qty, double rem[]) {
             qty.assign(pr.size(), 0);
-            for (int r = 0; r < kResCount; r++) rem[r] = cap[r];
+            for (int r = 0; r < RES_COUNT; r++) rem[r] = cap[r];
             for (size_t i = 0; i < pr.size(); i++) {
                 qty[i] = pr[i].minimum;
-                for (int r = 0; r < kResCount; r++)
+                for (int r = 0; r < RES_COUNT; r++)
                     rem[r] -= static_cast<double>(pr[i].minimum) * pr[i].need[r];
             }
-            for (int r = 0; r < kResCount; r++)
-                if (rem[r] < -kEps * std::max(1.0, cap[r])) return r;
-            for (int r = 0; r < kResCount; r++)
+            for (int r = 0; r < RES_COUNT; r++)
+                if (rem[r] < -EPS * std::max(1.0, cap[r])) return r;
+            for (int r = 0; r < RES_COUNT; r++)
                 if (rem[r] < 0) rem[r] = 0;
             return -1;
         }
 
         // Строит план выбранной стратегии (1, 2 или 3). Минимум должен быть выполним.
-        inline Plan build_plan(const std::vector<Product>& pr, const double cap[], int strategy) {
+        inline Plan buildPlan(const std::vector<Product>& pr, const double cap[], int strategy) {
             Plan plan;
-            double rem[kResCount];
-            apply_minimums(pr, cap, plan.qty, rem);
+            double rem[RES_COUNT];
+            applyMinimums(pr, cap, plan.qty, rem);
             switch (strategy) {
                 case 1:
-                    fill_by_order(pr, order_by_profit(pr), plan.qty, rem);
+                    fillByOrder(pr, orderByProfit(pr), plan.qty, rem);
                     break;
                 case 2:
-                    fill_by_order(pr, order_by_efficiency(pr, rem), plan.qty, rem);
+                    fillByOrder(pr, orderByEfficiency(pr, rem), plan.qty, rem);
                     break;
                 case 3: {
                     double k = 1.0;
-                    for (int r = 0; r < kResCount; r++) {
+                    for (int r = 0; r < RES_COUNT; r++) {
                         double want = 0;
                         for (size_t i = 0; i < pr.size(); i++)
                             if (pr[i].profit > 0)
@@ -462,11 +462,11 @@ namespace TaskVariant {
                         if (pr[i].profit <= 0) continue;
                         long long extra = pr[i].demand - pr[i].minimum;
                         long long q = static_cast<long long>(
-                            std::floor(static_cast<double>(extra) * k + kEps));
-                        q = std::min(q, max_units(pr[i], plan.qty[i], rem));
-                        add_units(pr[i], q, plan.qty[i], rem);
+                            std::floor(static_cast<double>(extra) * k + EPS));
+                        q = std::min(q, maxUnits(pr[i], plan.qty[i], rem));
+                        addUnits(pr[i], q, plan.qty[i], rem);
                     }
-                    fill_by_order(pr, order_by_profit(pr), plan.qty, rem);   // добираем остатки
+                    fillByOrder(pr, orderByProfit(pr), plan.qty, rem);   // добираем остатки
                     break;
                 }
                 default: break;
@@ -564,8 +564,8 @@ namespace TaskVariant {
             const impl::JV* cap = root.find("capacity");
             if (!cap) { in.parse_error = "capacity is required"; return in; }
             if (cap->t != impl::JV::Obj) { in.parse_error = "capacity must be an object"; return in; }
-            for (int r = 0; r < kResCount; r++)
-                if (!impl::get_num(*cap, kResKeys[r], "capacity.", in.capacity[r], err)) {
+            for (int r = 0; r < RES_COUNT; r++)
+                if (!impl::get_num(*cap, RES_KEYS[r], "capacity.", in.capacity[r], err)) {
                     in.parse_error = err;
                     return in;
                 }
@@ -573,7 +573,7 @@ namespace TaskVariant {
             const impl::JV* prs = root.find("products");
             if (!prs) { in.parse_error = "products is required"; return in; }
             if (prs->t != impl::JV::Arr) { in.parse_error = "products must be an array"; return in; }
-            if (prs->a.size() > kMaxProducts) { in.parse_error = "products must contain from 1 to 20 items"; return in; }
+            if (prs->a.size() > MAX_PRODUCTS) { in.parse_error = "products must contain from 1 to 20 items"; return in; }
 
             for (size_t i = 0; i < prs->a.size(); i++) {
                 const impl::JV& it = prs->a[i];
@@ -590,8 +590,8 @@ namespace TaskVariant {
                     in.parse_error = err;
                     return in;
                 }
-                for (int r = 0; r < kResCount; r++)
-                    if (!impl::get_num(it, kResKeys[r], where, p.need[r], err)) {
+                for (int r = 0; r < RES_COUNT; r++)
+                    if (!impl::get_num(it, RES_KEYS[r], where, p.need[r], err)) {
                         in.parse_error = err;
                         return in;
                     }
@@ -611,20 +611,20 @@ namespace TaskVariant {
         if (!in.parse_error.empty()) return in.parse_error;
         if (in.strategy < 1 || in.strategy > 4)
             return "strategy must be an integer in [1, 4]";
-        if (in.products.empty() || in.products.size() > kMaxProducts)
+        if (in.products.empty() || in.products.size() > MAX_PRODUCTS)
             return "products must contain from 1 to 20 items";
 
-        for (int r = 0; r < kResCount; r++) {
+        for (int r = 0; r < RES_COUNT; r++) {
             double c = in.capacity[r];
-            if (!std::isfinite(c) || c < 0.0 || c > kMaxCapacity)
-                return std::string("capacity.") + kResKeys[r] + " must be in [0, 1000000000]";
+            if (!std::isfinite(c) || c < 0.0 || c > MAX_CAPACITY)
+                return std::string("capacity.") + RES_KEYS[r] + " must be in [0, 1000000000]";
         }
 
         for (size_t i = 0; i < in.products.size(); i++) {
             const Product& p = in.products[i];
             std::string w = "products[" + std::to_string(i + 1) + "].";
 
-            if (p.name.empty() || p.name.size() > kMaxNameBytes)
+            if (p.name.empty() || p.name.size() > MAX_NAME_BYTES)
                 return w + "name must be 1..40 bytes long";
             bool blank = true;
             for (unsigned char c : p.name) {
@@ -636,24 +636,24 @@ namespace TaskVariant {
             for (size_t j = 0; j < i; j++)
                 if (in.products[j].name == p.name) return w + "name must be unique";
 
-            if (p.demand < 1 || p.demand > kMaxUnits)
+            if (p.demand < 1 || p.demand > MAX_UNITS)
                 return w + "demand must be an integer in [1, 1000000]";
             if (p.minimum < 0 || p.minimum > p.demand)
                 return w + "minimum must be an integer in [0, demand]";
-            if (!std::isfinite(p.profit) || p.profit < -kMaxCoef || p.profit > kMaxCoef)
+            if (!std::isfinite(p.profit) || p.profit < -MAX_COEF || p.profit > MAX_COEF)
                 return w + "profit must be in [-1000000, 1000000]";
-            for (int r = 0; r < kResCount; r++)
-                if (!std::isfinite(p.need[r]) || p.need[r] < 0.0 || p.need[r] > kMaxCoef)
-                    return w + kResKeys[r] + " must be in [0, 1000000]";
+            for (int r = 0; r < RES_COUNT; r++)
+                if (!std::isfinite(p.need[r]) || p.need[r] < 0.0 || p.need[r] > MAX_COEF)
+                    return w + RES_KEYS[r] + " must be in [0, 1000000]";
         }
 
         // Выполнимость обязательного минимума.
         std::vector<long long> qty;
-        double rem[kResCount];
-        int lacking = impl::apply_minimums(in.products, in.capacity, qty, rem);
+        double rem[RES_COUNT];
+        int lacking = impl::applyMinimums(in.products, in.capacity, qty, rem);
         if (lacking >= 0)
             return std::string("mandatory minimum is not feasible: not enough resource '") +
-                   kResKeys[lacking] + "'";
+                   RES_KEYS[lacking] + "'";
         return "";
     }
 
@@ -670,12 +670,12 @@ namespace TaskVariant {
             double bestProfit = 0;
             impl::Plan bestPlan;
             for (int s = 1; s <= 3; s++) {
-                impl::Plan cur = impl::build_plan(in.products, in.capacity, s);
+                impl::Plan cur = impl::buildPlan(in.products, in.capacity, s);
                 long long total = 0;
                 for (long long q : cur.qty) total += q;
                 out.cmp_total[s]  = total;
                 out.cmp_profit[s] = cur.profit;
-                if (s == 1 || cur.profit > bestProfit + kEps) {
+                if (s == 1 || cur.profit > bestProfit + EPS) {
                     best = s;
                     bestProfit = cur.profit;
                     bestPlan = cur;
@@ -686,7 +686,7 @@ namespace TaskVariant {
             plan = bestPlan;
         } else {
             out.strategy = in.strategy;
-            plan = impl::build_plan(in.products, in.capacity, in.strategy);
+            plan = impl::buildPlan(in.products, in.capacity, in.strategy);
         }
 
         out.products = in.products;
@@ -698,19 +698,19 @@ namespace TaskVariant {
             out.total += out.qty[i];
             if (out.qty[i] < in.products[i].demand) out.demand_met = false;
         }
-        for (int r = 0; r < kResCount; r++) {
+        for (int r = 0; r < RES_COUNT; r++) {
             out.capacity[r] = in.capacity[r];
             out.used[r] = plan.used[r];
         }
 
         // Ресурсы, которые мешают выпустить ещё хотя бы одну единицу.
         if (!out.demand_met) {
-            for (int r = 0; r < kResCount; r++) {
+            for (int r = 0; r < RES_COUNT; r++) {
                 double rem = std::max(0.0, out.capacity[r] - out.used[r]);
                 for (size_t i = 0; i < in.products.size(); i++) {
                     const Product& p = in.products[i];
                     if (p.profit > 0 && out.qty[i] < p.demand && p.need[r] > 0 &&
-                        rem / p.need[r] < 1.0 - kEps) {
+                        rem / p.need[r] < 1.0 - EPS) {
                         out.limiting[r] = true;
                         break;
                     }
@@ -728,7 +728,7 @@ namespace TaskVariant {
         using impl::esc;
         std::string j = "{";
         j += "\"strategy\":" + std::to_string(out.strategy);
-        j += ",\"strategy_name\":\"" + std::string(kStrategyNames[out.strategy >= 1 && out.strategy <= 3 ? out.strategy : 0]) + "\"";
+        j += ",\"strategy_name\":\"" + std::string(STRATEGY_NAMES[out.strategy >= 1 && out.strategy <= 3 ? out.strategy : 0]) + "\"";
         j += ",\"total_units\":" + std::to_string(out.total);
         j += ",\"total_profit\":" + num(out.profit, 2);
         j += std::string(",\"demand_met\":") + (out.demand_met ? "true" : "false");
@@ -748,10 +748,10 @@ namespace TaskVariant {
         j += "]";
 
         j += ",\"resources\":[";
-        for (int r = 0; r < kResCount; r++) {
+        for (int r = 0; r < RES_COUNT; r++) {
             double load = (out.capacity[r] > 0) ? 100.0 * out.used[r] / out.capacity[r] : 0.0;
             if (r) j += ",";
-            j += std::string("{\"name\":\"") + kResKeys[r] + "\"";
+            j += std::string("{\"name\":\"") + RES_KEYS[r] + "\"";
             j += ",\"used\":" + num(out.used[r], 2);
             j += ",\"capacity\":" + num(out.capacity[r], 2);
             j += ",\"load_percent\":" + num(load, 1) + "}";
@@ -760,10 +760,10 @@ namespace TaskVariant {
 
         j += ",\"limiting_resources\":[";
         bool first = true;
-        for (int r = 0; r < kResCount; r++) {
+        for (int r = 0; r < RES_COUNT; r++) {
             if (!out.limiting[r]) continue;
             if (!first) j += ",";
-            j += std::string("\"") + kResKeys[r] + "\"";
+            j += std::string("\"") + RES_KEYS[r] + "\"";
             first = false;
         }
         j += "]";
@@ -774,7 +774,7 @@ namespace TaskVariant {
             for (int s = 1; s <= 3; s++) {
                 if (s > 1) j += ",";
                 j += "{\"strategy\":" + std::to_string(s);
-                j += std::string(",\"strategy_name\":\"") + kStrategyNames[s] + "\"";
+                j += std::string(",\"strategy_name\":\"") + STRATEGY_NAMES[s] + "\"";
                 j += ",\"total_units\":" + std::to_string(out.cmp_total[s]);
                 j += ",\"total_profit\":" + num(out.cmp_profit[s], 2) + "}";
             }
