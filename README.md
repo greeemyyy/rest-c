@@ -60,6 +60,29 @@ REST-API/
 
 ---
 
+⸻
+
+Индивидуальный модуль variant_mine
+
+Индивидуальный модуль находится в файле:
+
+src/modules/individual/variant_mine.hpp
+
+Для проверки корректности реализации подготовлены автоматизированные тесты:
+
+tests/test_variant_mine.cpp
+
+Тестовый набор включает 48 проверок (T01–T48).
+
+Сборка и запуск тестов на Windows
+
+Для сборки используется CMake и компилятор MSVC.
+
+cmake -S . -B build
+cmake --build build --verbose
+ctest --test-dir build -C Debug --output-on-failure
+
+Ожидаемый результат: все тесты проходят успешно.
 ## Быстрый старт
 
 ### Windows (w64devkit)
