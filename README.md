@@ -1,3 +1,4 @@
+![C++ Build and Tests](https://github.com/greeemyyy/rest-c/actions/workflows/ci.yml/badge.svg?branch=%D0%BA%D0%BE%D0%B4)
 # Описание проекта (REST-API C++ RBAC)
 
 Проект собирается **без внешних зависимостей** (кроме SQLite) и работает
